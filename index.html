@@ -3,117 +3,317 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta name="theme-color" content="#1e1e1e">
+<meta name="theme-color" content="#1b1b1d">
 <title>WebXR Launcher</title>
+<link rel="icon" id="favicon" href="data:,">
 <style>
+  :root{
+    --bg:#1b1b1d; --panel:#232326; --panel2:#2a2a2e; --line:#36363b; --line2:#45454b;
+    --text:#ececef; --muted:#9a9aa3; --accent:#0a84ff; --danger:#c42b1c;
+    --r-sm:8px; --r:10px; --r-lg:14px; --r-xl:18px;
+  }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{height:100%;margin:0;background:#1e1e1e;color:#e8e8e8;overflow:hidden;
+  html,body{height:100%;margin:0;background:var(--bg);color:var(--text);overflow:hidden;
     font-family:"Segoe UI",system-ui,-apple-system,Arial,sans-serif;font-size:13px}
+  svg.lucide{width:16px;height:16px;flex:0 0 auto;display:block}
 
-  /* ---------------- window chrome ---------------- */
-  #app{position:fixed;inset:0;display:flex;flex-direction:column;background:#1e1e1e}
-  #titlebar{height:32px;flex:0 0 32px;background:#2b2b2b;border-bottom:1px solid #141414;
-    display:flex;align-items:center;padding-left:10px;user-select:none;
-    -webkit-app-region:drag}
-  #titlebar .title{font-size:12px;color:#e8e8e8;letter-spacing:.01em;flex:1}
-  #titlebar .winbtns{display:flex;height:100%}
-  #titlebar .wb{width:46px;height:100%;border:0;background:transparent;color:#d8d8d8;
-    font-family:inherit;font-size:12px;line-height:1;cursor:default;display:flex;
-    align-items:center;justify-content:center}
-  #titlebar .wb:hover{background:#3a3a3a}
-  #titlebar .wb.close:hover{background:#c42b1c;color:#fff}
+  /* ---------------- shell ---------------- */
+  #app{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--bg)}
+  #top{flex:0 0 auto;display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+    padding:12px 16px;border-bottom:1px solid #141416;background:#202023}
+  .brand{display:flex;align-items:center;gap:9px;font-weight:600;font-size:14px;letter-spacing:.01em;flex:1;min-width:160px}
+  .brand .logo{width:28px;height:28px;border-radius:9px;background:var(--accent);color:#fff;
+    display:flex;align-items:center;justify-content:center}
+  .brand .logo svg{width:17px;height:17px}
+  #tabs{display:flex;gap:4px;background:#161618;padding:4px;border-radius:12px;border:1px solid var(--line)}
+  .tab{display:flex;align-items:center;gap:7px;padding:7px 13px;border-radius:9px;border:0;
+    background:transparent;color:var(--muted);font-family:inherit;font-size:13px;cursor:pointer;
+    transition:background .15s,color .15s}
+  .tab:hover{color:var(--text);background:#232327}
+  .tab.on{background:#2e2e33;color:#fff;box-shadow:0 1px 0 rgba(255,255,255,.04) inset,0 2px 6px rgba(0,0,0,.35)}
+  .tab.on svg{color:var(--accent)}
+  @media (max-width:600px){ .tab span{display:none} .tab{padding:8px 12px} #tabs{width:100%;justify-content:space-between} .tab{flex:1;justify-content:center} }
 
-  #body{flex:1;min-height:0;display:flex;flex-direction:column;padding:14px;gap:12px}
-
-  /* ---------------- buttons ---------------- */
-  .btn{background:#2d2d2d;border:1px solid #3f3f3f;color:#e8e8e8;border-radius:0;
-    padding:10px 16px;font-family:inherit;font-size:13px;cursor:pointer;
-    min-width:130px;text-align:center}
-  .btn:hover{background:#3a3a3a;border-color:#4a4a4a}
-  .btn:active{background:#262626}
-  .btn.primary{border-color:#0a84ff}
-  .btn.danger:hover{background:#5a1d1d;border-color:#c42b1c}
-  .btn.sm{padding:6px 12px;min-width:0;font-size:12px}
-
-  #home{display:flex;flex-direction:column;gap:12px;height:100%}
+  #body{flex:1;min-height:0;overflow:auto;padding:16px}
+  .view{display:none;flex-direction:column;gap:14px;max-width:1100px;margin:0 auto;min-height:100%}
+  .view.on{display:flex}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-lg);padding:14px;
+    display:flex;flex-direction:column;gap:12px}
+  .card h3{margin:0;font-size:13px;font-weight:600;display:flex;align-items:center;gap:8px}
+  .card h3 svg{color:var(--accent)}
+  .hint{font-size:12px;color:var(--muted);line-height:1.45}
   .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .spacer{flex:1}
 
-  /* ---------------- progress ---------------- */
-  #progressWrap{display:none;flex-direction:column;gap:6px}
-  #progressWrap.on{display:flex}
-  #barOuter{height:10px;background:#141414;border:1px solid #3c3c3c}
-  #barFill{height:100%;width:0%;background:#0a84ff;transition:width .12s linear}
-  #barText{font-size:12px;color:#b9b9b9}
+  /* ---------------- buttons / inputs ---------------- */
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;
+    background:var(--panel2);border:1px solid var(--line2);color:var(--text);border-radius:var(--r);
+    padding:9px 15px;font-family:inherit;font-size:13px;cursor:pointer;min-width:120px;
+    transition:background .12s,border-color .12s,transform .06s}
+  .btn:hover{background:#34343a;border-color:#55555c}
+  .btn:active{transform:translateY(1px)}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn.primary:hover{background:#2b94ff}
+  .btn.danger:hover{background:#5a1d1d;border-color:var(--danger)}
+  .btn.danger.armed{background:var(--danger);border-color:var(--danger);color:#fff}
+  .btn.sm{padding:6px 11px;min-width:0;font-size:12px;border-radius:var(--r-sm)}
+  .btn.icon{padding:7px;min-width:0}
+  .btn:disabled{opacity:.45;cursor:default}
+  .input,.select{background:#141416;border:1px solid var(--line);color:var(--text);
+    padding:9px 11px;font-family:inherit;font-size:13px;border-radius:var(--r);outline:none;min-width:0}
+  .input:focus,.select:focus{border-color:var(--accent)}
+  .select{cursor:pointer}
+  .select.sm{padding:5px 8px;font-size:12px;border-radius:var(--r-sm)}
 
-  /* ---------------- url row ---------------- */
+  /* ---------------- home ---------------- */
+  .hero{display:flex;flex-direction:column;gap:12px}
   #urlRow{display:flex;gap:8px}
-  #url{flex:1;min-width:0;background:#141414;border:1px solid #3c3c3c;color:#e8e8e8;
-    padding:9px 10px;font-family:inherit;font-size:13px;border-radius:0;outline:none}
-  #url:focus{border-color:#0a84ff}
+  #url{flex:1}
+  .secHead{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-top:4px}
+  .link{background:none;border:0;color:var(--accent);cursor:pointer;font-family:inherit;font-size:12px;text-transform:none;letter-spacing:0;padding:0}
 
-  /* ---------------- stored list ---------------- */
-  #panel{display:none;flex:1;min-height:0;flex-direction:column;gap:10px}
-  #panel.on{display:flex}
-  #list{flex:1;min-height:0;overflow:auto;border:1px solid #3c3c3c;background:#181818}
-  .item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid #2c2c2c}
-  .item:hover{background:#222}
-  .item .meta{flex:1;min-width:0}
-  .item .nm{font-size:13px;color:#f0f0f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .item .sub{font-size:11px;color:#8f8f8f;margin-top:2px}
-  #empty{padding:16px;color:#8f8f8f;font-size:12px}
+  /* ---------------- tiles ---------------- */
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:16px 14px;padding:2px}
+  .tile{display:flex;flex-direction:column;align-items:center;gap:7px;cursor:pointer;outline:none;min-width:0}
+  .tile .sq{position:relative;width:100%;aspect-ratio:1/1;border-radius:var(--r-xl);background:#2a2a2f;
+    border:1px solid #3a3a40;display:flex;align-items:center;justify-content:center;overflow:hidden;
+    transition:transform .15s,border-color .15s,box-shadow .15s}
+  .tile .sq img{width:58%;height:58%;object-fit:contain;border-radius:10px;pointer-events:none}
+  .tile .sq.letter{border-color:transparent}
+  .tile .sq.letter img{width:100%;height:100%;border-radius:0}
+  .tile:hover .sq,.tile:focus-visible .sq{transform:translateY(-2px);border-color:var(--accent);box-shadow:0 8px 20px rgba(0,0,0,.4)}
+  .tile .tn{font-size:12.5px;text-align:center;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#f0f0f2}
+  .tile .ts{font-size:10.5px;color:var(--muted);margin-top:-4px;width:100%;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .acts{position:absolute;top:6px;right:6px;display:flex;gap:4px;opacity:0;transition:opacity .15s}
+  .tile:hover .acts,.tile:focus-within .acts{opacity:1}
+  @media (hover:none){.acts{opacity:1}}
+  .ta{width:26px;height:26px;border-radius:8px;border:0;background:rgba(18,18,20,.8);color:#eee;
+    display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+  .ta svg{width:14px;height:14px}
+  .ta:hover{background:var(--accent)}
+  .ta.del:hover{background:var(--danger)}
+  .empty{padding:26px 16px;color:var(--muted);font-size:12.5px;text-align:center;border:1px dashed var(--line);border-radius:var(--r-lg)}
 
-  #bottom{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-  #status{font-size:12px;color:#8f8f8f;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  /* ---------------- mods ---------------- */
+  .target{display:flex;align-items:center;gap:10px}
+  .target img{width:38px;height:38px;border-radius:10px;background:#2a2a2f;object-fit:contain;flex:0 0 auto}
+  .target .select{flex:1}
+  #modList{display:flex;flex-direction:column;gap:8px}
+  .modRow{display:flex;align-items:center;gap:10px;padding:9px 10px;background:#1d1d20;border:1px solid var(--line);border-radius:var(--r)}
+  .modRow.on{border-color:#2f5f96;background:#1b2330}
+  .modRow .fi{width:32px;height:32px;border-radius:9px;background:#2a2a2f;display:flex;align-items:center;justify-content:center;color:#f5c451;flex:0 0 auto}
+  .modRow .meta{flex:1;min-width:0}
+  .modRow .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .modRow .sub{font-size:11px;color:var(--muted);margin-top:2px}
+  .chk{appearance:none;-webkit-appearance:none;width:18px;height:18px;border-radius:6px;border:1.5px solid #5a5a62;
+    background:#141416;cursor:pointer;display:grid;place-items:center;flex:0 0 auto;margin:0}
+  .chk:checked{background:var(--accent);border-color:var(--accent)}
+  .chk:checked::after{content:"";width:5px;height:9px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px)}
+  details.help{background:#1d1d20;border:1px solid var(--line);border-radius:var(--r);padding:10px 12px}
+  details.help summary{cursor:pointer;color:var(--muted);font-size:12px}
+  pre.code{background:#121214;border:1px solid var(--line);border-radius:var(--r-sm);padding:10px;overflow:auto;
+    font:12px/1.5 ui-monospace,Consolas,"Cascadia Mono",monospace;color:#d6d6dc;margin:8px 0 0}
+
+  /* ---------------- settings ---------------- */
+  .setRow{display:flex;align-items:center;gap:12px;padding:12px;background:#1d1d20;border:1px solid var(--line);border-radius:var(--r);cursor:pointer}
+  .setRow .si{width:34px;height:34px;border-radius:10px;background:#2a2a2f;display:flex;align-items:center;justify-content:center;color:var(--accent);flex:0 0 auto}
+  .setRow .st{flex:1;min-width:0}
+  .setRow .sn{font-weight:600;font-size:13px}
+  .setRow .sd{font-size:12px;color:var(--muted);margin-top:3px;line-height:1.4}
+  .switch{appearance:none;-webkit-appearance:none;width:40px;height:22px;border-radius:22px;background:#3a3a40;position:relative;cursor:pointer;flex:0 0 auto;margin:0;transition:background .15s}
+  .switch::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s}
+  .switch:checked{background:var(--accent)}
+  .switch:checked::after{left:21px}
+
+  /* ---------------- footer / progress ---------------- */
+  #bottom{flex:0 0 auto;display:flex;flex-direction:column;gap:6px;padding:10px 16px;border-top:1px solid #141416;background:#202023}
+  #progressWrap{display:none;flex-direction:column;gap:5px}
+  #progressWrap.on{display:flex}
+  #barOuter{height:8px;background:#141416;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  #barFill{height:100%;width:0%;background:var(--accent);border-radius:8px;transition:width .12s linear}
+  #barText{font-size:12px;color:#b9b9b9}
+  #status{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
   /* ---------------- runner ---------------- */
   #runner{position:fixed;inset:0;z-index:50;background:#000;display:none}
   #runner.on{display:block}
+  #runner .frameWrap{position:absolute;inset:0}
   #frame{width:100%;height:100%;border:0;display:block;background:#000}
-  #runnerBar{position:fixed;top:0;left:0;right:0;height:30px;z-index:60;background:#2b2b2b;
-    border-bottom:1px solid #141414;display:flex;align-items:center;padding:0 10px;gap:10px;
-    opacity:.25;transition:opacity .2s}
-  #runnerBar:hover{opacity:1}
-  #runnerBar .t{font-size:12px;color:#dcdcdc;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  #runner .frameWrap{position:absolute;top:0;left:0;right:0;bottom:0}
-  #closeRun{background:#2d2d2d;border:1px solid #3f3f3f;color:#e8e8e8;border-radius:0;
-    padding:4px 12px;font-family:inherit;font-size:12px;cursor:pointer}
-  #closeRun:hover{background:#5a1d1d;border-color:#c42b1c}
+  #runnerBar{position:absolute;top:8px;left:50%;transform:translateX(-50%);max-width:calc(100% - 16px);z-index:60;
+    background:rgba(36,36,40,.92);border:1px solid #3a3a40;border-radius:12px;display:flex;align-items:center;
+    padding:4px 4px 4px 8px;gap:8px;opacity:.3;transition:opacity .2s;backdrop-filter:blur(6px)}
+  #runnerBar:hover,#runnerBar:focus-within{opacity:1}
+  #runIcon{width:20px;height:20px;border-radius:6px;object-fit:contain;flex:0 0 auto}
+  #runTitle{font-size:12px;color:#e2e2e6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:46vw}
+  .rb{width:30px;height:28px;border-radius:8px;border:0;background:transparent;color:#ddd;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+  .rb:hover{background:#3a3a42}
+  .rb.on{color:var(--accent)}
+  .rb.danger:hover{background:var(--danger);color:#fff}
+  #fps{position:absolute;top:10px;right:10px;z-index:61;display:none;align-items:center;gap:6px;
+    font:600 12px/1 ui-monospace,Consolas,monospace;padding:6px 9px;border-radius:9px;
+    background:rgba(0,0,0,.62);color:#7CFC9A;pointer-events:none;border:1px solid rgba(255,255,255,.08)}
+  #fps.on{display:flex}
+  #fps.mid{color:#ffd166} #fps.bad{color:#ff6b6b}
+  #fps svg{width:13px;height:13px}
+
+  /* ---------------- mod overlay ---------------- */
+  #overlay{position:absolute;left:12px;bottom:12px;z-index:62;width:min(420px,calc(100% - 24px));
+    background:rgba(24,24,27,.94);border:1px solid #3c3c43;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.55);
+    display:none;flex-direction:column;overflow:hidden;backdrop-filter:blur(8px)}
+  #overlay.on{display:flex}
+  #overlay.xrHidden{display:none !important}
+  #ovlHead{display:flex;align-items:center;gap:8px;padding:7px 6px 7px 11px;background:#222226;cursor:move;user-select:none;touch-action:none;border-bottom:1px solid #333339}
+  #ovlHead .tt{font-weight:600;font-size:12.5px;flex:1;display:flex;align-items:center;gap:7px}
+  #ovlHead .tt svg{color:var(--accent)}
+  #ovlCount{font-size:11px;color:var(--muted);background:#2e2e33;border-radius:8px;padding:2px 7px}
+  #overlay.collapsed #ovlBody{display:none}
+  #overlay.collapsed #ovlHead{border-bottom:0}
+  #ovlLogs{height:210px;overflow:auto;padding:6px 8px;font:11.5px/1.45 ui-monospace,Consolas,"Cascadia Mono",monospace;user-select:text}
+  .ll{white-space:pre-wrap;word-break:break-word;padding:1px 0;border-bottom:1px solid rgba(255,255,255,.035);color:#d8d8de}
+  .ll .tm{color:#6d6d76;margin-right:6px}
+  .ll.lv-warn{color:#ffd166} .ll.lv-error{color:#ff7b7b} .ll.lv-info{color:#8ecbff} .ll.lv-debug{color:#9a9aa3}
+  .ll.lv-mod{color:#c79bff} .ll.lv-xrl{color:#7fe0c2}
+  .ovlTools{display:flex;flex-wrap:wrap;gap:6px;padding:8px;border-top:1px solid #333339;align-items:center}
+  #ovlFile{flex:1;min-width:80px;font-size:11.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>
 </head>
 <body>
 <div id="app">
-  <div id="body">
-    <div id="home">
-      <div class="row">
-        <button class="btn primary" id="uploadBtn">Upload HTML</button>
-        <button class="btn" id="storedBtn">Stored HTMLs</button>
-      </div>
+  <header id="top">
+    <div class="brand"><span class="logo"><i data-lucide="glasses"></i></span><span>WebXR Launcher</span></div>
+    <nav id="tabs" role="tablist">
+      <button class="tab on" data-tab="home" role="tab"><i data-lucide="house"></i><span>Home</span></button>
+      <button class="tab" data-tab="library" role="tab"><i data-lucide="layout-grid"></i><span>Library</span></button>
+      <button class="tab" data-tab="mods" role="tab"><i data-lucide="puzzle"></i><span>Mods</span></button>
+      <button class="tab" data-tab="settings" role="tab"><i data-lucide="settings"></i><span>Settings</span></button>
+    </nav>
+  </header>
 
-      <div id="urlRow">
-        <input id="url" type="text" spellcheck="false" placeholder="https://… open a hosted WebXR build">
-        <button class="btn" id="openUrlBtn">Open URL</button>
-      </div>
-
-      <div id="progressWrap">
-        <div id="barOuter"><div id="barFill"></div></div>
-        <div id="barText">Idle</div>
-      </div>
-
-      <div id="panel">
-        <div id="list"></div>
+  <main id="body">
+    <!-- ================= HOME ================= -->
+    <section class="view on" id="view-home">
+      <div class="card hero">
+        <h3><i data-lucide="rocket"></i>Launch</h3>
         <div class="row">
-          <button class="btn" id="backBtn">Back</button>
-          <button class="btn danger" id="clearBtn">Delete all</button>
+          <button class="btn primary" data-act="upload"><i data-lucide="upload"></i>Upload HTML</button>
+          <button class="btn" data-goto="library"><i data-lucide="layout-grid"></i>Stored HTMLs</button>
+        </div>
+        <div id="urlRow">
+          <input id="url" class="input" type="text" spellcheck="false" placeholder="https://… open a hosted WebXR build">
+          <button class="btn" id="openUrlBtn"><i data-lucide="globe"></i>Open URL</button>
         </div>
       </div>
+      <div class="secHead"><span>Recent</span><span class="spacer"></span><button class="link" data-goto="library">View all</button></div>
+      <div class="grid" id="recentGrid"></div>
+    </section>
 
-      <div id="bottom">
-        <div id="status">Ready</div>
+    <!-- ================= LIBRARY ================= -->
+    <section class="view" id="view-library">
+      <div class="row">
+        <input id="search" class="input" type="text" spellcheck="false" placeholder="Search stored HTMLs…" style="flex:1;min-width:160px">
+        <button class="btn primary sm" data-act="upload"><i data-lucide="upload"></i>Upload HTML</button>
+        <button class="btn danger sm" id="clearBtn"><i data-lucide="trash-2"></i>Delete all</button>
       </div>
+      <div class="grid" id="libGrid"></div>
+    </section>
+
+    <!-- ================= MODS ================= -->
+    <section class="view" id="view-mods">
+      <div class="card">
+        <h3><i data-lucide="gamepad-2"></i>1 · Pick a game</h3>
+        <div class="target">
+          <img id="modTargetIcon" alt="">
+          <select id="modTarget" class="select"></select>
+        </div>
+      </div>
+      <div class="card">
+        <div class="row">
+          <h3 style="flex:1"><i data-lucide="file-code"></i>2 · Choose mods (.js)</h3>
+          <button class="btn sm" id="modUploadBtn"><i data-lucide="upload"></i>Upload .js</button>
+        </div>
+        <div id="modList"></div>
+        <div class="row">
+          <button class="btn primary" id="runPatchBtn"><i data-lucide="play"></i>Run patch</button>
+          <button class="btn" id="dlPatchBtn"><i data-lucide="download"></i>Download patched HTML</button>
+        </div>
+        <details class="help">
+          <summary>How mods work</summary>
+          <div class="hint" style="margin-top:8px">
+            Ticked mods run together with the selected HTML, in upload order. Each mod has a mode:
+            <b>Inject · before game</b> runs inside the page before the game's own scripts (great for hooking functions),
+            <b>Inject · after load</b> runs once the page has loaded, and
+            <b>HTML patcher</b> rewrites the HTML source before it launches. <b>Auto</b> picks patcher when the file defines
+            <code>patchHTML</code>, otherwise injects before the game. Mods are plain scripts (not ES modules).
+          </div>
+<pre class="code">// Runtime mod - runs inside the game page
+XRL.log('mod loaded!');
+XRL.hook(window, 'alert', function (orig, args) {
+  XRL.log('alert blocked:', args[0]);
+});
+XRL.onLoad(function () {
+  document.body.style.filter = 'hue-rotate(90deg)';
+});
+XRL.waitFor(function () { return window.player; }, 10000)
+  .then(function (p) { p.speed *= 2; });
+
+// HTML patcher - return the modified HTML
+function patchHTML(html, info) {
+  // info.name, info.title, info.XRL.injectHead / injectBodyEnd
+  return html.replace('var speed = 1', 'var speed = 5');
+}</pre>
+        </details>
+      </div>
+    </section>
+
+    <!-- ================= SETTINGS ================= -->
+    <section class="view" id="view-settings">
+      <div class="card">
+        <h3><i data-lucide="settings"></i>Settings</h3>
+        <label class="setRow">
+          <span class="si"><i data-lucide="terminal"></i></span>
+          <span class="st"><div class="sn">Mod Overlay</div>
+            <div class="sd">While a game runs (and isn't in WebXR) show a floating overlay over the HTML with live logs, an Upload .js button, Run mod and Copy logs.</div></span>
+          <input type="checkbox" class="switch" data-set="modOverlay">
+        </label>
+        <label class="setRow">
+          <span class="si"><i data-lucide="gauge"></i></span>
+          <span class="st"><div class="sn">FPS counter</div>
+            <div class="sd">Show the frame rate in the corner while a game is running (counts WebXR session frames too).</div></span>
+          <input type="checkbox" class="switch" data-set="fps">
+        </label>
+        <label class="setRow">
+          <span class="si"><i data-lucide="app-window"></i></span>
+          <span class="st"><div class="sn">Use game's tab name &amp; icon</div>
+            <div class="sd">While running, this site's browser tab takes the game's title and favicon (and follows it if the game changes them).</div></span>
+          <input type="checkbox" class="switch" data-set="syncTab">
+        </label>
+        <label class="setRow">
+          <span class="si"><i data-lucide="maximize"></i></span>
+          <span class="st"><div class="sn">Fullscreen on launch</div>
+            <div class="sd">Enter fullscreen automatically when a game starts.</div></span>
+          <input type="checkbox" class="switch" data-set="autoFull">
+        </label>
+      </div>
+      <div class="card">
+        <h3><i data-lucide="database"></i>Storage</h3>
+        <div class="row">
+          <button class="btn danger sm" id="clearModsBtn"><i data-lucide="trash-2"></i>Delete all mods</button>
+        </div>
+        <div class="hint">HTMLs and mods are stored locally in this browser (IndexedDB).</div>
+      </div>
+    </section>
+  </main>
+
+  <footer id="bottom">
+    <div id="progressWrap">
+      <div id="barOuter"><div id="barFill"></div></div>
+      <div id="barText">Idle</div>
     </div>
-  </div>
+    <div id="status">Ready</div>
+  </footer>
 </div>
 
+<!-- ================= RUNNER ================= -->
 <div id="runner">
   <div class="frameWrap">
     <iframe id="frame" title="running page"
@@ -126,23 +326,91 @@
       allowfullscreen></iframe>
   </div>
   <div id="runnerBar">
-    <div class="t" id="runTitle">page</div>
-    <button id="fullBtn">Fullscreen</button>
-    <button id="closeRun">Close</button>
+    <img id="runIcon" alt="">
+    <div id="runTitle">page</div>
+    <button class="rb" id="ovlBtn" title="Mod overlay"><i data-lucide="terminal"></i></button>
+    <button class="rb" id="fullBtn" title="Fullscreen"><i data-lucide="maximize"></i></button>
+    <button class="rb danger" id="closeRun" title="Close"><i data-lucide="x"></i></button>
+  </div>
+  <div id="fps"><i data-lucide="activity"></i><span id="fpsVal">-- FPS</span></div>
+
+  <div id="overlay">
+    <div id="ovlHead">
+      <div class="tt"><i data-lucide="terminal"></i>Mod Overlay</div>
+      <span id="ovlCount">0</span>
+      <button class="rb" id="ovlCollapse" title="Collapse"><i data-lucide="chevron-down"></i></button>
+      <button class="rb" id="ovlHide" title="Hide"><i data-lucide="x"></i></button>
+    </div>
+    <div id="ovlBody">
+      <div id="ovlLogs"></div>
+      <div class="ovlTools">
+        <button class="btn sm" id="ovlUpload"><i data-lucide="upload"></i>Upload .js</button>
+        <span id="ovlFile">No mod selected</span>
+        <button class="btn sm primary" id="ovlRun" disabled><i data-lucide="zap"></i>Run mod</button>
+        <button class="btn sm icon" id="ovlSave" title="Save mod to Mods tab" disabled><i data-lucide="save"></i></button>
+      </div>
+      <div class="ovlTools" style="padding-top:0;border-top:0">
+        <button class="btn sm" id="ovlCopy"><i data-lucide="copy"></i>Copy logs</button>
+        <button class="btn sm" id="ovlClear"><i data-lucide="eraser"></i>Clear</button>
+      </div>
+    </div>
   </div>
 </div>
 
-<input type="file" id="file" accept=".html,.htm,text/html" style="display:none">
+<input type="file" id="file" accept=".html,.htm,text/html" multiple style="display:none">
+<input type="file" id="modFile" accept=".js,text/javascript,application/javascript" multiple style="display:none">
+<input type="file" id="ovlModFile" accept=".js,text/javascript,application/javascript" style="display:none">
 
 <script>
 (function () {
   'use strict';
+
+  /* ======================= Lucide icons (inlined so they work offline) ======================= */
+  var ICONS = {
+    'glasses': '<circle cx="6" cy="15" r="4"/><circle cx="18" cy="15" r="4"/><path d="M14 15a2 2 0 0 0-2-2 2 2 0 0 0-2 2"/><path d="M2.5 13 5 7c.7-1.3 1.4-2 3-2"/><path d="M21.5 13 19 7c-.7-1.3-1.5-2-3-2"/>',
+    'house': '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    'layout-grid': '<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
+    'puzzle': '<path d="M19.439 7.85c-.049.322.059.648.289.878l1.568 1.568c.47.47.706 1.087.706 1.704s-.235 1.233-.706 1.704l-1.611 1.611a.98.98 0 0 1-.837.276c-.47-.07-.802-.48-.968-.925a2.501 2.501 0 1 0-3.214 3.214c.446.166.855.497.925.968a.979.979 0 0 1-.276.837l-1.61 1.61a2.404 2.404 0 0 1-1.705.707 2.402 2.402 0 0 1-1.704-.706l-1.568-1.568a1.026 1.026 0 0 0-.877-.29c-.493.074-.84.504-1.02.968a2.5 2.5 0 1 1-3.237-3.237c.464-.18.894-.527.967-1.02a1.026 1.026 0 0 0-.289-.877l-1.568-1.568A2.402 2.402 0 0 1 1.998 12c0-.617.236-1.234.706-1.704L4.23 8.77c.24-.24.581-.353.917-.303.515.077.877.528 1.073 1.01a2.5 2.5 0 1 0 3.259-3.259c-.482-.196-.933-.558-1.01-1.073-.05-.336.062-.676.303-.917l1.525-1.525A2.402 2.402 0 0 1 12 1.998c.617 0 1.234.236 1.704.706l1.568 1.568c.23.23.556.338.877.29.493-.074.84-.504 1.02-.968a2.5 2.5 0 1 1 3.237 3.237c-.464.18-.894.527-.967 1.02Z"/>',
+    'settings': '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+    'upload': '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/>',
+    'download': '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>',
+    'globe': '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
+    'play': '<polygon points="6 3 20 12 6 21 6 3"/>',
+    'trash-2': '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>',
+    'x': '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+    'maximize': '<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>',
+    'copy': '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+    'check': '<path d="M20 6 9 17l-5-5"/>',
+    'file-code': '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="m10 13-2 2 2 2"/><path d="m14 17 2-2-2-2"/>',
+    'terminal': '<polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/>',
+    'gauge': '<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>',
+    'activity': '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
+    'chevron-down': '<path d="m6 9 6 6 6-6"/>',
+    'chevron-up': '<path d="m18 15-6-6-6 6"/>',
+    'zap': '<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
+    'save': '<path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/>',
+    'eraser': '<path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/>',
+    'gamepad-2': '<line x1="6" x2="10" y1="11" y2="11"/><line x1="8" x2="8" y1="9" y2="13"/><line x1="15" x2="15.01" y1="12" y2="12"/><line x1="18" x2="18.01" y1="10" y2="10"/><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z"/>',
+    'rocket': '<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/>',
+    'app-window': '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M10 4v4"/><path d="M2 8h20"/><path d="M6 4v4"/>',
+    'database': '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/>'
+  };
+  function icon(name) {
+    return '<svg class="lucide lucide-' + name + '" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + (ICONS[name] || '') + '</svg>';
+  }
+  function createIcons(root) {
+    (root || document).querySelectorAll('i[data-lucide]').forEach(function (el) {
+      var t = document.createElement('span');
+      t.innerHTML = icon(el.getAttribute('data-lucide'));
+      el.parentNode.replaceChild(t.firstChild, el);
+    });
+  }
+  createIcons();
+
   var $ = function (id) { return document.getElementById(id); };
-  var app = $('app'), home = $('home'), panel = $('panel'), list = $('list'),
-      fileInput = $('file'), statusEl = $('status'), runner = $('runner'), frame = $('frame'),
-      runTitle = $('runTitle'), barFill = $('barFill'), barText = $('barText'),
-      progressWrap = $('progressWrap'), urlInput = $('url');
-  var currentUrl = null, memory = [], viewingList = false;
+  var statusEl = $('status'), runner = $('runner'), frame = $('frame'), runTitle = $('runTitle'), runIcon = $('runIcon'),
+      barFill = $('barFill'), barText = $('barText'), progressWrap = $('progressWrap'), urlInput = $('url'),
+      fpsEl = $('fps'), fpsVal = $('fpsVal'), overlay = $('overlay'), ovlLogs = $('ovlLogs'), ovlCount = $('ovlCount');
 
   function status(t) { statusEl.textContent = t; }
   function prog(p, label) {
@@ -157,232 +425,942 @@
       }, 700);
     }
   }
+  function errStr(e) { return e && (e.stack || e.message) ? String(e.message || e) : String(e); }
+
+  /* ======================= settings ======================= */
+  var DEFAULTS = { modOverlay: false, fps: true, syncTab: true, autoFull: true };
+  var settings = (function () {
+    var s = {}; try { s = JSON.parse(localStorage.getItem('xrl.settings') || '{}') || {}; } catch (e) { }
+    for (var k in DEFAULTS) if (!(k in s)) s[k] = DEFAULTS[k];
+    return s;
+  })();
+  function saveSettings() { try { localStorage.setItem('xrl.settings', JSON.stringify(settings)); } catch (e) { } }
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { } }
+
+  document.querySelectorAll('[data-set]').forEach(function (inp) {
+    var k = inp.getAttribute('data-set');
+    inp.checked = !!settings[k];
+    inp.addEventListener('change', function () {
+      settings[k] = inp.checked; saveSettings();
+      if (k === 'fps') fpsEl.classList.toggle('on', settings.fps && runner.classList.contains('on'));
+      if (k === 'syncTab') { if (run && settings.syncTab) applyRunTab(); else if (!settings.syncTab) restoreTab(); }
+      status('Setting saved');
+    });
+  });
+
+  /* ======================= tab icon / title ======================= */
+  var DEFAULT_TITLE = 'WebXR Launcher';
+  var DEFAULT_FAV = 'data:image/svg+xml,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="6" fill="#0a84ff"/>' +
+    '<g transform="translate(3 3) scale(.75)" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
+    ICONS.glasses + '</g></svg>');
+  function setFavicon(href) {
+    var old = document.querySelectorAll('link[rel~="icon"]');
+    for (var i = 0; i < old.length; i++) old[i].parentNode.removeChild(old[i]);
+    var l = document.createElement('link');
+    l.rel = 'icon'; l.id = 'favicon'; l.href = href;
+    document.head.appendChild(l);
+  }
+  function setTab(title, iconHref) {
+    if (!settings.syncTab) return;
+    if (title) document.title = title;
+    if (iconHref) setFavicon(iconHref);
+  }
+  function restoreTab() { document.title = DEFAULT_TITLE; setFavicon(DEFAULT_FAV); }
+  setFavicon(DEFAULT_FAV);
+
+  function letterIcon(name, rounded) {
+    var s = String(name || '?').trim() || '?';
+    var ch = (s.match(/[A-Za-z0-9]/) || ['?'])[0].toUpperCase();
+    var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360;
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">' +
+      '<stop offset="0" stop-color="hsl(' + h + ',68%,56%)"/><stop offset="1" stop-color="hsl(' + ((h + 45) % 360) + ',68%,36%)"/></linearGradient></defs>' +
+      '<rect width="64" height="64" rx="' + (rounded ? 14 : 0) + '" fill="url(#g)"/>' +
+      '<text x="32" y="43" font-family="Segoe UI,Arial,sans-serif" font-size="30" font-weight="700" text-anchor="middle" fill="#fff">' + ch + '</text></svg>';
+    return 'data:image/svg+xml,' + encodeURIComponent(svg);
+  }
 
   /* ======================= IndexedDB ======================= */
-  var DB = 'webxr-launcher', STORE = 'pages', dbp = null;
+  var DB = 'webxr-launcher', dbp = null, memory = { pages: [], mods: [] };
   function db() {
     if (dbp) return dbp;
     dbp = new Promise(function (res, rej) {
       if (!window.indexedDB) { rej(new Error('no indexeddb')); return; }
-      var req = indexedDB.open(DB, 1);
+      var req = indexedDB.open(DB, 2);
       req.onupgradeneeded = function () {
         var d = req.result;
-        if (!d.objectStoreNames.contains(STORE)) d.createObjectStore(STORE, { keyPath: 'id' });
+        if (!d.objectStoreNames.contains('pages')) d.createObjectStore('pages', { keyPath: 'id' });
+        if (!d.objectStoreNames.contains('mods')) d.createObjectStore('mods', { keyPath: 'id' });
       };
       req.onsuccess = function () { res(req.result); };
       req.onerror = function () { rej(req.error || new Error('idb error')); };
     });
     return dbp;
   }
-  function all() {
+  function tx(store, mode, fn) {
     return db().then(function (d) {
       return new Promise(function (res, rej) {
-        var r = d.transaction(STORE, 'readonly').objectStore(STORE).getAll();
-        r.onsuccess = function () { res(r.result || []); };
+        var r = fn(d.transaction(store, mode).objectStore(store));
+        r.onsuccess = function () { res(r.result); };
         r.onerror = function () { rej(r.error); };
       });
     });
   }
-  function put(rec) {
-    return db().then(function (d) {
-      return new Promise(function (res, rej) {
-        var r = d.transaction(STORE, 'readwrite').objectStore(STORE).put(rec);
-        r.onsuccess = function () { res(rec); };
-        r.onerror = function () { rej(r.error); };
-      });
-    });
+  function getAll(store) {
+    return tx(store, 'readonly', function (s) { return s.getAll(); })
+      .then(function (r) { return r || []; })
+      .catch(function () { return memory[store].slice(); });
   }
-  function del(id) {
-    return db().then(function (d) {
-      return new Promise(function (res, rej) {
-        var r = d.transaction(STORE, 'readwrite').objectStore(STORE).delete(id);
-        r.onsuccess = function () { res(true); };
-        r.onerror = function () { rej(r.error); };
+  function put(store, rec) {
+    return tx(store, 'readwrite', function (s) { return s.put(rec); }).then(function () { return rec; })
+      .catch(function () {
+        memory[store] = memory[store].filter(function (r) { return r.id !== rec.id; });
+        memory[store].push(rec);
+        status('IndexedDB blocked - kept in memory for this session');
+        return rec;
       });
-    });
+  }
+  function del(store, id) {
+    return tx(store, 'readwrite', function (s) { return s.delete(id); })
+      .catch(function () { memory[store] = memory[store].filter(function (r) { return r.id !== id; }); });
   }
   function newId() {
     try { if (window.crypto && crypto.randomUUID) return crypto.randomUUID(); } catch (e) { }
     return 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   }
-  function save(rec) {
-    return put(rec).catch(function () {
-      memory = memory.filter(function (r) { return r.id !== rec.id; });
-      memory.push(rec);
-      status('IndexedDB blocked - kept in memory for this session');
-      return rec;
-    });
+
+  /* ======================= HTML metadata (title + tab icon) ======================= */
+  function usableIcon(h) { return /^(data:image\/|https?:\/\/|\/\/)/i.test(String(h || '').trim()); }
+  function parseMeta(html) {
+    var out = { title: '', icon: '' };
+    try {
+      var end = html.search(/<\/head\s*>/i);
+      var head = end > -1 ? html.slice(0, end + 7) : html.slice(0, 400000);
+      var doc = new DOMParser().parseFromString(head, 'text/html');
+      var t = doc.querySelector('title');
+      if (t) out.title = t.textContent.replace(/\s+/g, ' ').trim().slice(0, 120);
+      var best = '', bestScore = -1;
+      doc.querySelectorAll('link[rel]').forEach(function (l) {
+        var rel = (l.getAttribute('rel') || '').toLowerCase();
+        if (rel.indexOf('icon') < 0) return;
+        var href = (l.getAttribute('href') || '').trim();
+        if (!usableIcon(href)) return;
+        var size = parseInt((l.getAttribute('sizes') || '').split('x')[0], 10) || (rel.indexOf('apple') > -1 ? 180 : 32);
+        if (/svg/i.test(l.getAttribute('type') || '') || /^data:image\/svg/i.test(href)) size = 512;
+        if (size >= bestScore) { bestScore = size; best = href.indexOf('//') === 0 ? 'https:' + href : href; }
+      });
+      out.icon = best;
+    } catch (e) { }
+    return out;
   }
-  function loadAll() {
-    return all().catch(function () { return memory.slice(); });
+  function ensureMeta(rec) {
+    if (rec.metaV === 1) return false;
+    var m = parseMeta(rec.html || '');
+    rec.title = m.title; rec.icon = m.icon; rec.metaV = 1;
+    return true;
+  }
+  function displayName(rec) {
+    if (!rec) return '';
+    return rec.title || String(rec.name || 'page').replace(/\.html?$/i, '');
+  }
+  function recIcon(rec) { return rec.icon || letterIcon(displayName(rec), true); }
+
+  /* ======================= logs ======================= */
+  var logs = [], LOG_MAX = 3000, DOM_MAX = 600;
+  function pad(n, w) { n = String(n); while (n.length < (w || 2)) n = '0' + n; return n; }
+  function ts(t) { var d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()) + '.' + pad(d.getMilliseconds(), 3); }
+  function ovlVisible() { return overlay.classList.contains('on') && !overlay.classList.contains('collapsed'); }
+  function logEl(e) {
+    var d = document.createElement('div');
+    d.className = 'll lv-' + e.l;
+    var tm = document.createElement('span'); tm.className = 'tm'; tm.textContent = ts(e.t);
+    d.appendChild(tm);
+    d.appendChild(document.createTextNode((e.l === 'log' ? '' : '[' + e.l + '] ') + e.m));
+    return d;
+  }
+  function addLog(level, msg, t) {
+    var e = { t: t || Date.now(), l: level || 'log', m: String(msg) };
+    logs.push(e);
+    if (logs.length > LOG_MAX) logs.splice(0, logs.length - LOG_MAX);
+    ovlCount.textContent = logs.length;
+    if (ovlVisible()) {
+      var atBottom = ovlLogs.scrollHeight - ovlLogs.scrollTop - ovlLogs.clientHeight < 30;
+      ovlLogs.appendChild(logEl(e));
+      while (ovlLogs.childNodes.length > DOM_MAX) ovlLogs.removeChild(ovlLogs.firstChild);
+      if (atBottom) ovlLogs.scrollTop = ovlLogs.scrollHeight;
+    }
+  }
+  function renderLogs() {
+    ovlLogs.innerHTML = '';
+    var frag = document.createDocumentFragment();
+    logs.slice(-DOM_MAX).forEach(function (e) { frag.appendChild(logEl(e)); });
+    ovlLogs.appendChild(frag);
+    ovlLogs.scrollTop = ovlLogs.scrollHeight;
+    ovlCount.textContent = logs.length;
+  }
+  function logsText() {
+    return logs.map(function (e) { return '[' + ts(e.t) + '] [' + e.l + '] ' + e.m; }).join('\n');
+  }
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text).catch(function () { return legacyCopy(text); });
+    }
+    return Promise.resolve(legacyCopy(text));
+  }
+  function legacyCopy(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    runner.appendChild(ta); ta.select();
+    var ok = false; try { ok = document.execCommand('copy'); } catch (e) { }
+    ta.parentNode.removeChild(ta);
+    if (!ok) throw new Error('copy blocked');
   }
 
-  /* ======================= runner ======================= */
-  function launchBlob(rec) {
-    if (currentUrl) { URL.revokeObjectURL(currentUrl); currentUrl = null; }
-    var blob = new Blob([rec.html], { type: 'text/html' });
-    currentUrl = URL.createObjectURL(blob);
-    frame.setAttribute('src', currentUrl);
-    runTitle.textContent = rec.name + '  -  ' + Math.max(1, Math.round(blob.size / 1024)) + ' KB';
-    runner.classList.add('on');
-    fs();
-    status('Running ' + rec.name);
-  }
-  function launchUrl(url) {
-    if (!/^https?:\/\//i.test(url)) { status('Enter a full http(s) URL'); return; }
-    frame.setAttribute('src', url);
-    runTitle.textContent = url;
-    runner.classList.add('on');
-    fs();
-    status('Running ' + url);
-  }
-  function fs() {
-    var f = runner.requestFullscreen || runner.webkitRequestFullscreen;
-    if (f) { try { var p = f.call(runner); if (p && p.catch) p.catch(function () { }); } catch (e) { } }
-  }
-  function closeRunner() {
-    runner.classList.remove('on');
-    frame.setAttribute('src', 'about:blank');
-    if (currentUrl) { URL.revokeObjectURL(currentUrl); currentUrl = null; }
-    if (document.fullscreenElement) {
-      var ex = document.exitFullscreen || document.webkitExitFullscreen;
-      if (ex) { try { ex.call(document); } catch (e) { } }
+  /* ======================= in-page runtime (injected into every launched HTML) ======================= */
+  // NOTE: this function is serialised with toString() and runs inside the game page.
+  function XRL_RUNTIME(CFG) {
+    if (window.__XRL_RT) return;
+    window.__XRL_RT = true;
+    var P = (!CFG.standalone && window.parent && window.parent !== window) ? window.parent : null;
+    var T = CFG.token;
+    function post(type, data) { if (!P) return; try { P.postMessage({ __xrl: T, type: type, data: data }, '*'); } catch (e) { } }
+
+    /* ---- console capture ---- */
+    function fmt(a) {
+      if (typeof a === 'string') return a;
+      if (a === undefined) return 'undefined';
+      if (a === null) return 'null';
+      if (a instanceof Error) return a.stack || (a.name + ': ' + a.message);
+      if (typeof a === 'function') return 'ƒ ' + (a.name || 'anonymous') + '()';
+      if (typeof a === 'object') {
+        if (a.nodeType === 1) return '<' + a.nodeName.toLowerCase() + (a.id ? '#' + a.id : '') + '>';
+        try {
+          var seen = [];
+          var s = JSON.stringify(a, function (k, v) {
+            if (v && typeof v === 'object') { if (seen.indexOf(v) > -1) return '[Circular]'; seen.push(v); if (seen.length > 300) return '…'; }
+            return v;
+          });
+          if (s && s.length > 3000) s = s.slice(0, 3000) + '…';
+          var cn = a.constructor && a.constructor.name;
+          return (cn && cn !== 'Object' && cn !== 'Array' ? cn + ' ' : '') + s;
+        } catch (e) { return String(a); }
+      }
+      return String(a);
+    }
+    var buf = [], dropped = 0;
+    function push(level, args) {
+      var msg;
+      try { msg = Array.prototype.map.call(args, fmt).join(' '); } catch (e) { msg = '[unserialisable]'; }
+      if (buf.length >= 300) { dropped++; return; }
+      buf.push({ t: Date.now(), l: level, m: msg.length > 6000 ? msg.slice(0, 6000) + '…' : msg });
+    }
+    setInterval(function () {
+      if (!buf.length && !dropped) return;
+      var b = buf; buf = [];
+      if (dropped) { b.push({ t: Date.now(), l: 'warn', m: '[' + dropped + ' log messages dropped - too many at once]' }); dropped = 0; }
+      post('logs', b);
+    }, 200);
+    var origLog = console.log;
+    ['log', 'info', 'warn', 'error', 'debug'].forEach(function (l) {
+      var o = console[l];
+      if (typeof o !== 'function') return;
+      console[l] = function () { push(l, arguments); return o.apply(console, arguments); };
+    });
+    window.addEventListener('error', function (e) {
+      var tg = e.target;
+      if (tg && tg !== window && (tg.src || tg.href)) {
+        push('error', ['Failed to load ' + String(tg.tagName || 'resource').toLowerCase() + ': ' + (tg.src || tg.href)]);
+        return;
+      }
+      var where = e.filename ? ' (' + String(e.filename).replace(/^blob:[^#?]*/, 'page') + ':' + e.lineno + ':' + e.colno + ')' : '';
+      push('error', [(e.message || 'Error') + where + (e.error && e.error.stack ? '\n' + String(e.error.stack).replace(/blob:[^\s)]+/g, 'page') : '')]);
+    }, true);
+    window.addEventListener('unhandledrejection', function (e) { push('error', ['Unhandled promise rejection:', e.reason]); });
+
+    /* ---- FPS (window frames + WebXR session frames) ---- */
+    var raf = window.requestAnimationFrame.bind(window);
+    var frames = 0, xrFrames = 0, xrActive = false, lastXRT = -1, t0 = performance.now();
+    (function loop() { frames++; raf(loop); })();
+    function hookXR() {
+      try {
+        if (window.XRSession && XRSession.prototype.requestAnimationFrame && !XRSession.prototype.__xrlHooked) {
+          var o = XRSession.prototype.requestAnimationFrame;
+          XRSession.prototype.requestAnimationFrame = function (cb) {
+            return o.call(this, function (t) {
+              if (t !== lastXRT) { lastXRT = t; xrFrames++; }
+              return cb.apply(this, arguments);
+            });
+          };
+          XRSession.prototype.__xrlHooked = true;
+        }
+        if (navigator.xr && navigator.xr.requestSession && !navigator.xr.__xrlHooked) {
+          var rs = navigator.xr.requestSession;
+          navigator.xr.requestSession = function (mode) {
+            var p = rs.apply(this, arguments);
+            p.then(function (s) {
+              xrActive = true; xrFrames = 0;
+              post('xr', { active: true, mode: mode });
+              push('info', ['WebXR session started (' + mode + ')']);
+              s.addEventListener('end', function () { xrActive = false; post('xr', { active: false }); push('info', ['WebXR session ended']); });
+            }, function (err) { push('warn', ['WebXR requestSession failed:', err]); });
+            return p;
+          };
+          navigator.xr.__xrlHooked = true;
+        }
+      } catch (e) { }
+    }
+    hookXR();
+    setInterval(function () {
+      hookXR();
+      var now = performance.now(), dt = now - t0;
+      var n = xrActive ? xrFrames : frames;
+      post('fps', { fps: n * 1000 / dt, xr: xrActive });
+      frames = 0; xrFrames = 0; t0 = now;
+    }, 500);
+
+    /* ---- tab title + favicon reporting ---- */
+    var lastTitle = null, lastIcon = null;
+    function meta() {
+      var t = document.title || '', ic = '';
+      var ls = document.querySelectorAll('link[rel~="icon"], link[rel="apple-touch-icon"]');
+      for (var i = 0; i < ls.length; i++) {
+        var h = ls[i].href || '';
+        if (/^(data:image|https?:)/i.test(h)) ic = h;
+      }
+      if (t !== lastTitle || ic !== lastIcon) { lastTitle = t; lastIcon = ic; post('meta', { title: t, icon: ic }); }
+    }
+    document.addEventListener('DOMContentLoaded', meta);
+    window.addEventListener('load', meta);
+    setInterval(meta, 1000);
+
+    /* ---- mod API ---- */
+    function runCode(name, code) {
+      try {
+        push('mod', ['Running mod: ' + name]);
+        var s = document.createElement('script');
+        s.setAttribute('data-xrl-mod', name);
+        s.textContent = code + '\n//# sourceURL=xrl-mod/' + encodeURIComponent(name);
+        (document.head || document.documentElement).appendChild(s);
+      } catch (e) { push('error', ['Mod ' + name + ' failed:', e]); }
+    }
+    window.XRL = {
+      version: 1,
+      log: function () { push('mod', arguments); try { origLog.apply(console, arguments); } catch (e) { } },
+      ready: function (fn) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn); else fn(); },
+      onLoad: function (fn) { if (document.readyState === 'complete') fn(); else window.addEventListener('load', fn); },
+      waitFor: function (test, timeout) {
+        return new Promise(function (res, rej) {
+          var start = Date.now();
+          (function chk() {
+            var v; try { v = test(); } catch (e) { }
+            if (v) return res(v);
+            if (timeout && Date.now() - start > timeout) return rej(new Error('XRL.waitFor timed out'));
+            setTimeout(chk, 50);
+          })();
+        });
+      },
+      hook: function (obj, name, wrap) {
+        var orig = obj[name];
+        obj[name] = function () { return wrap.call(this, orig, Array.prototype.slice.call(arguments)); };
+        return orig;
+      },
+      runMod: runCode,
+      inXR: function () { return xrActive; }
+    };
+    window.addEventListener('message', function (e) {
+      var d = e.data;
+      if (!d || d.__xrl !== T || e.source !== window.parent) return;
+      if (d.type === 'run') runCode(d.name, d.code);
+    });
+
+    post('ready', {});
+    (CFG.start || []).forEach(function (m) { runCode(m.name, m.code); });
+    if ((CFG.load || []).length) {
+      window.addEventListener('load', function () { CFG.load.forEach(function (m) { runCode(m.name, m.code); }); });
     }
   }
 
-  /* ======================= upload ======================= */
-  $('uploadBtn').addEventListener('click', function () { fileInput.click(); });
-  fileInput.addEventListener('change', function () {
-    var f = fileInput.files && fileInput.files[0];
-    fileInput.value = '';
-    if (!f) return;
-    if (!/\.html?$/i.test(f.name) && f.type !== 'text/html') { status('That is not an .html file'); return; }
-    prog(8, 'Reading ' + f.name + '...');
-    var r = new FileReader();
-    r.onprogress = function (e) { if (e.lengthComputable) prog(8 + 60 * (e.loaded / e.total), 'Reading...'); };
-    r.onload = function () {
-      var rec = { id: newId(), name: f.name, size: f.size, date: Date.now(), html: String(r.result) };
-      prog(75, 'Saving to IndexedDB...');
-      save(rec).then(function () {
-        prog(100, 'Launching...');
-        setTimeout(function () { launchBlob(rec); }, 180);
+  function safeJSON(o) {
+    return JSON.stringify(o).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+  }
+  function insertAfterTag(html, re, snippet) {
+    var m = html.match(re);
+    if (!m) return null;
+    var i = m.index + m[0].length;
+    return html.slice(0, i) + snippet + html.slice(i);
+  }
+  function injectHead(html, snippet) {
+    return insertAfterTag(html, /<head(\s[^>]*)?>/i, snippet) ||
+           insertAfterTag(html, /<html(\s[^>]*)?>/i, snippet) ||
+           insertAfterTag(html, /<!doctype[^>]*>/i, snippet) ||
+           snippet + html;
+  }
+  function injectBodyEnd(html, snippet) {
+    var i = html.search(/<\/body\s*>(?![\s\S]*<\/body\s*>)/i);
+    return i > -1 ? html.slice(0, i) + snippet + html.slice(i) : html + snippet;
+  }
+  var PATCH_HELPERS = { injectHead: injectHead, injectBodyEnd: injectBodyEnd };
+
+  /* ======================= mods ======================= */
+  var MODE_LABEL = { auto: 'Auto', start: 'Inject · before game', load: 'Inject · after load', patch: 'HTML patcher' };
+  function modKind(m) {
+    if (m.mode && m.mode !== 'auto') return m.mode;
+    return /\bpatchHTML\b/.test(m.code || '') ? 'patch' : 'start';
+  }
+  function runPatcher(m, html, rec) {
+    return new Promise(function (res, rej) {
+      try {
+        var fn = new Function('html', 'info', m.code +
+          '\n;if (typeof patchHTML !== "function") throw new Error("patchHTML(html, info) is not defined");' +
+          '\nreturn patchHTML(html, info);\n//# sourceURL=xrl-patch/' + encodeURIComponent(m.name));
+        Promise.resolve(fn(html, { name: rec.name, title: displayName(rec), XRL: PATCH_HELPERS })).then(res, rej);
+      } catch (e) { rej(e); }
+    });
+  }
+  function buildDoc(rec, mods, opts) {
+    opts = opts || {};
+    var patchers = [], start = [], load = [];
+    (mods || []).forEach(function (m) {
+      var k = modKind(m);
+      (k === 'patch' ? patchers : k === 'load' ? load : start).push(m);
+    });
+    var chain = Promise.resolve(rec.html);
+    patchers.forEach(function (m) {
+      chain = chain.then(function (h) {
+        return runPatcher(m, h, rec).then(function (out) {
+          if (typeof out !== 'string') throw new Error('patchHTML must return the HTML as a string');
+          addLog('xrl', 'Patched HTML with ' + m.name);
+          return out;
+        }).catch(function (e) {
+          addLog('error', '[patch] ' + m.name + ': ' + errStr(e) + ' - skipped');
+          return h;
+        });
       });
+    });
+    return chain.then(function (h) {
+      var cfg = {
+        token: opts.token || 'standalone', standalone: !!opts.standalone,
+        start: start.map(function (m) { return { name: m.name, code: m.code }; }),
+        load: load.map(function (m) { return { name: m.name, code: m.code }; })
+      };
+      var tag = '<script data-xrl-runtime>(' + XRL_RUNTIME.toString() + ')(' + safeJSON(cfg) + ');<\/script>';
+      return injectHead(h, tag);
+    });
+  }
+
+  /* ======================= runner ======================= */
+  var run = null, blobUrl = null;
+  function revoke() { if (blobUrl) { URL.revokeObjectURL(blobUrl); blobUrl = null; } }
+
+  function fs() {
+    if (!settings.autoFull) return;
+    requestFs();
+  }
+  function requestFs() {
+    var f = runner.requestFullscreen || runner.webkitRequestFullscreen;
+    if (f) { try { var p = f.call(runner); if (p && p.catch) p.catch(function () { }); } catch (e) { } }
+  }
+  function exitFs() {
+    if (document.fullscreenElement || document.webkitFullscreenElement) {
+      var ex = document.exitFullscreen || document.webkitExitFullscreen;
+      if (ex) { try { var p = ex.call(document); if (p && p.catch) p.catch(function () { }); } catch (e) { } }
+    }
+  }
+
+  function applyRunTab() {
+    if (!run) return;
+    setTab(run.liveTitle || run.title, run.icon);
+  }
+  function showRunner(title, iconHref) {
+    run.title = title; run.icon = iconHref;
+    runTitle.textContent = title;
+    runIcon.src = iconHref;
+    runner.classList.add('on');
+    applyRunTab();
+    overlay.classList.remove('xrHidden');
+    if (settings.modOverlay) showOverlay(true);
+    else overlay.classList.remove('on');
+    $('ovlBtn').classList.toggle('on', overlay.classList.contains('on'));
+    fpsStart();
+  }
+
+  function launch(rec, mods, keepLogs) {
+    mods = mods || [];
+    var token = newId();
+    if (!keepLogs) { logs = []; ovlLogs.innerHTML = ''; ovlCount.textContent = '0'; }
+    run = { rec: rec, mods: mods, token: token, url: null, rt: false, liveTitle: '' };
+    showRunner(displayName(rec), recIcon(rec));
+    fs();
+    addLog('xrl', 'Launching ' + rec.name + (mods.length ? ' with mods: ' + mods.map(function (m) { return m.name + ' (' + MODE_LABEL[modKind(m)] + ')'; }).join(', ') : ''));
+    status('Running ' + displayName(rec));
+    buildDoc(rec, mods, { token: token }).then(function (html) {
+      if (!run || run.token !== token) return;
+      revoke();
+      var blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+      blobUrl = URL.createObjectURL(blob);
+      frame.setAttribute('src', blobUrl);
+      runTitle.textContent = displayName(rec) + '  ·  ' + Math.max(1, Math.round(blob.size / 1024)) + ' KB';
+    }).catch(function (e) {
+      addLog('error', 'Launch failed: ' + errStr(e));
+      status('Launch failed: ' + errStr(e));
+    });
+  }
+
+  function launchUrl(url) {
+    if (!/^https?:\/\//i.test(url)) { status('Enter a full http(s) URL'); return; }
+    var host = url;
+    try { host = new URL(url).hostname; } catch (e) { }
+    logs = []; ovlLogs.innerHTML = ''; ovlCount.textContent = '0';
+    run = { rec: null, mods: [], token: null, url: url, rt: false, liveTitle: '' };
+    revoke();
+    showRunner(host, letterIcon(host, true));
+    fs();
+    frame.setAttribute('src', url);
+    runTitle.textContent = url;
+    addLog('xrl', 'Opened URL ' + url);
+    addLog('xrl', 'Hosted pages are usually cross-origin: live logs and runtime mods only work for uploaded HTMLs.');
+    status('Running ' + url);
+    try {
+      var ic = new URL('/favicon.ico', url).href, im = new Image();
+      im.onload = function () { if (run && run.url === url) { run.icon = ic; runIcon.src = ic; applyRunTab(); } };
+      im.src = ic;
+    } catch (e) { }
+  }
+  frame.addEventListener('load', function () {
+    if (!run || !run.url) return;
+    try {
+      var d = frame.contentDocument;
+      if (d && d.title) { run.liveTitle = d.title; runTitle.textContent = d.title; applyRunTab(); }
+    } catch (e) { /* cross-origin */ }
+  });
+
+  function closeRunner() {
+    runner.classList.remove('on');
+    frame.setAttribute('src', 'about:blank');
+    revoke();
+    fpsStop();
+    overlay.classList.remove('on');
+    run = null;
+    restoreTab();
+    exitFs();
+    status('Closed running page');
+    refresh();
+  }
+
+  /* ---- messages from the injected runtime ---- */
+  window.addEventListener('message', function (e) {
+    var d = e.data;
+    if (!run || !d || !run.token || d.__xrl !== run.token || e.source !== frame.contentWindow) return;
+    switch (d.type) {
+      case 'ready': run.rt = true; break;
+      case 'logs': (d.data || []).forEach(function (x) { addLog(x.l, x.m, x.t); }); break;
+      case 'fps': pf.lastRt = performance.now(); setFps(d.data.fps, d.data.xr); break;
+      case 'xr':
+        overlay.classList.toggle('xrHidden', !!d.data.active);
+        addLog('xrl', d.data.active ? 'Entered WebXR - overlay hidden' : 'Left WebXR');
+        break;
+      case 'meta': onMeta(d.data || {}); break;
+    }
+  });
+  function onMeta(m) {
+    if (!run) return;
+    if (m.title) { run.liveTitle = m.title; runTitle.textContent = m.title; }
+    if (m.icon && usableIcon(m.icon)) {
+      run.icon = m.icon; runIcon.src = m.icon;
+      if (run.rec && !run.rec.icon && m.icon.length < 400000) { run.rec.icon = m.icon; put('pages', run.rec); }
+    }
+    applyRunTab();
+  }
+
+  /* ---- FPS counter ---- */
+  var pf = { n: 0, t0: 0, raf: 0, lastRt: 0 };
+  function setFps(v, xr) {
+    var f = Math.round(v || 0);
+    fpsVal.textContent = f + ' FPS' + (xr ? ' · XR' : '');
+    fpsEl.classList.toggle('mid', f < 50 && f >= 30);
+    fpsEl.classList.toggle('bad', f < 30);
+  }
+  function fpsStart() {
+    fpsStop();
+    fpsVal.textContent = '-- FPS';
+    fpsEl.classList.toggle('on', !!settings.fps);
+    pf.n = 0; pf.t0 = performance.now(); pf.lastRt = 0;
+    var loop = function (t) {
+      pf.n++;
+      var dt = t - pf.t0;
+      if (dt >= 500) {
+        if (performance.now() - pf.lastRt > 1500) setFps(pf.n * 1000 / dt, false); // fallback (cross-origin URL)
+        pf.n = 0; pf.t0 = t;
+      }
+      pf.raf = requestAnimationFrame(loop);
     };
-    r.onerror = function () { prog(100, 'Read failed'); status('Could not read that file'); };
-    r.readAsText(f);
+    pf.raf = requestAnimationFrame(loop);
+  }
+  function fpsStop() { if (pf.raf) cancelAnimationFrame(pf.raf); pf.raf = 0; fpsEl.classList.remove('on'); }
+
+  /* ======================= mod overlay ======================= */
+  var ovlMod = null;
+  function showOverlay(on) {
+    overlay.classList.toggle('on', on);
+    $('ovlBtn').classList.toggle('on', on);
+    if (on) renderLogs();
+  }
+  $('ovlBtn').addEventListener('click', function () { showOverlay(!overlay.classList.contains('on')); });
+  $('ovlHide').addEventListener('click', function () { showOverlay(false); });
+  $('ovlCollapse').addEventListener('click', function () {
+    var c = overlay.classList.toggle('collapsed');
+    this.innerHTML = icon(c ? 'chevron-up' : 'chevron-down');
+    if (!c) renderLogs();
+  });
+  $('ovlUpload').addEventListener('click', function () { $('ovlModFile').click(); });
+  $('ovlModFile').addEventListener('change', function () {
+    var f = this.files && this.files[0];
+    this.value = '';
+    if (!f) return;
+    readText(f).then(function (code) {
+      ovlMod = { name: f.name, code: code, size: f.size, mode: 'auto' };
+      $('ovlFile').textContent = f.name + ' · ' + MODE_LABEL[modKind(ovlMod)];
+      $('ovlRun').disabled = false; $('ovlSave').disabled = false;
+      addLog('xrl', 'Loaded ' + f.name + ' (' + fmt(f.size) + ') - press Run mod');
+    });
+  });
+  $('ovlRun').addEventListener('click', function () {
+    if (!run || !ovlMod) return;
+    var kind = modKind(ovlMod);
+    if (kind === 'patch') {
+      if (!run.rec) { addLog('error', 'HTML patchers need an uploaded HTML (not a URL).'); return; }
+      addLog('xrl', 'Relaunching with patcher ' + ovlMod.name);
+      launch(run.rec, run.mods.concat([ovlMod]), true);
+      return;
+    }
+    if (run.rt) {
+      frame.contentWindow.postMessage({ __xrl: run.token, type: 'run', name: ovlMod.name, code: ovlMod.code }, '*');
+      return;
+    }
+    try { // same-origin page without runtime (e.g. same-site URL)
+      var d = frame.contentDocument, s = d.createElement('script');
+      s.textContent = ovlMod.code + '\n//# sourceURL=xrl-mod/' + encodeURIComponent(ovlMod.name);
+      (d.head || d.documentElement).appendChild(s);
+      addLog('mod', 'Running mod: ' + ovlMod.name);
+    } catch (e) {
+      addLog('error', 'Cannot inject into this page (cross-origin). Runtime mods only work on uploaded HTMLs.');
+    }
+  });
+  $('ovlSave').addEventListener('click', function () {
+    if (!ovlMod) return;
+    var rec = { id: newId(), name: ovlMod.name, code: ovlMod.code, size: ovlMod.size, mode: 'auto', enabled: true, date: Date.now() };
+    put('mods', rec).then(function () { addLog('xrl', 'Saved ' + rec.name + ' to the Mods tab'); refreshMods(); });
+  });
+  $('ovlCopy').addEventListener('click', function () {
+    var b = this;
+    copyText(logsText()).then(function () {
+      b.innerHTML = icon('check') + 'Copied!';
+    }).catch(function () {
+      b.innerHTML = icon('x') + 'Copy failed';
+    }).then(function () {
+      setTimeout(function () { b.innerHTML = icon('copy') + 'Copy logs'; }, 1300);
+    });
+  });
+  $('ovlClear').addEventListener('click', function () { logs = []; renderLogs(); });
+
+  // drag the overlay by its header
+  $('ovlHead').addEventListener('pointerdown', function (e) {
+    if (e.target.closest('button')) return;
+    var head = this, r = overlay.getBoundingClientRect(), pr = runner.getBoundingClientRect();
+    var dx = e.clientX - r.left, dy = e.clientY - r.top;
+    try { head.setPointerCapture(e.pointerId); } catch (err) { }
+    function mv(ev) {
+      var x = Math.max(0, Math.min(pr.width - r.width, ev.clientX - dx));
+      var y = Math.max(0, Math.min(pr.height - 40, ev.clientY - dy));
+      overlay.style.left = x + 'px'; overlay.style.top = y + 'px'; overlay.style.bottom = 'auto';
+    }
+    function up() {
+      head.removeEventListener('pointermove', mv);
+      head.removeEventListener('pointerup', up);
+      head.removeEventListener('pointercancel', up);
+    }
+    head.addEventListener('pointermove', mv);
+    head.addEventListener('pointerup', up);
+    head.addEventListener('pointercancel', up);
+  });
+
+  /* ======================= upload HTML ======================= */
+  function fmt(b) { return b < 1024 ? b + ' B' : b < 1048576 ? (b / 1024).toFixed(0) + ' KB' : (b / 1048576).toFixed(1) + ' MB'; }
+  function readText(f, onProg) {
+    return new Promise(function (res, rej) {
+      var r = new FileReader();
+      if (onProg) r.onprogress = function (e) { if (e.lengthComputable) onProg(e.loaded / e.total); };
+      r.onload = function () { res(String(r.result)); };
+      r.onerror = function () { rej(r.error || new Error('read failed')); };
+      r.readAsText(f);
+    });
+  }
+  var fileInput = $('file');
+  document.querySelectorAll('[data-act="upload"]').forEach(function (b) {
+    b.addEventListener('click', function () { fileInput.click(); });
+  });
+  fileInput.addEventListener('change', function () {
+    var files = Array.prototype.slice.call(fileInput.files || []);
+    fileInput.value = '';
+    files = files.filter(function (f) { return /\.html?$/i.test(f.name) || f.type === 'text/html'; });
+    if (!files.length) { status('That is not an .html file'); return; }
+    var single = files.length === 1, saved = [];
+    var chain = Promise.resolve();
+    files.forEach(function (f, i) {
+      chain = chain.then(function () {
+        prog(5 + 90 * i / files.length, 'Reading ' + f.name + '...');
+        return readText(f, function (p) { prog(5 + 90 * (i + p * 0.7) / files.length, 'Reading ' + f.name + '...'); })
+          .then(function (html) {
+            var rec = { id: newId(), name: f.name, size: f.size, date: Date.now(), html: html };
+            ensureMeta(rec);
+            prog(5 + 90 * (i + 0.85) / files.length, 'Saving to IndexedDB...');
+            return put('pages', rec).then(function () { saved.push(rec); });
+          });
+      });
+    });
+    chain.then(function () {
+      prog(100, single ? 'Launching...' : 'Saved ' + saved.length + ' files');
+      refresh();
+      if (single) setTimeout(function () { launch(saved[0]); }, 180);
+      else { showTab('library'); status('Saved ' + saved.length + ' HTML files'); }
+    }).catch(function (e) { prog(100, 'Read failed'); status('Could not read file: ' + errStr(e)); });
   });
 
   $('openUrlBtn').addEventListener('click', function () {
     prog(30, 'Opening URL...');
-    setTimeout(function () {
-      launchUrl(urlInput.value.trim());
-      prog(100, 'Launched');
-    }, 150);
+    launchUrl(urlInput.value.trim());
+    prog(100, 'Launched');
+  });
+  urlInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') $('openUrlBtn').click(); });
+
+  /* ======================= library (square tiles) ======================= */
+  var pages = [], mods = [];
+  function fmtDate(t) { try { return new Date(t).toLocaleDateString(); } catch (e) { return ''; } }
+
+  function tile(rec) {
+    var name = displayName(rec);
+    var el = document.createElement('div');
+    el.className = 'tile'; el.tabIndex = 0;
+    el.title = name + '\n' + rec.name + ' · ' + fmt(rec.size || 0) + ' · ' + fmtDate(rec.date);
+    var sq = document.createElement('div'); sq.className = 'sq';
+    var img = document.createElement('img'); img.alt = ''; img.loading = 'lazy';
+    function useLetter() { sq.classList.add('letter'); img.src = letterIcon(name, false); }
+    if (rec.icon) { img.src = rec.icon; img.onerror = function () { img.onerror = null; useLetter(); }; }
+    else useLetter();
+    var acts = document.createElement('div'); acts.className = 'acts';
+    acts.innerHTML = '<button class="ta mod" title="Patch with mods">' + icon('puzzle') + '</button>' +
+                     '<button class="ta del" title="Delete">' + icon('trash-2') + '</button>';
+    sq.appendChild(img); sq.appendChild(acts);
+    var tn = document.createElement('div'); tn.className = 'tn'; tn.textContent = name;
+    var tsub = document.createElement('div'); tsub.className = 'ts'; tsub.textContent = fmt(rec.size || 0);
+    el.appendChild(sq); el.appendChild(tn); el.appendChild(tsub);
+
+    el.addEventListener('click', function (e) {
+      if (e.target.closest('.del')) {
+        e.stopPropagation();
+        del('pages', rec.id).then(function () { status('Deleted ' + name); refresh(); });
+        return;
+      }
+      if (e.target.closest('.mod')) {
+        e.stopPropagation();
+        lsSet('xrl.modTarget', rec.id); showTab('mods'); renderMods();
+        return;
+      }
+      prog(100, 'Launching...');
+      launch(rec);
+    });
+    el.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target === el) launch(rec); });
+    return el;
+  }
+  function renderGrid(grid, list, emptyText) {
+    grid.innerHTML = '';
+    if (!list.length) {
+      var e = document.createElement('div');
+      e.className = 'empty'; e.style.gridColumn = '1 / -1'; e.textContent = emptyText;
+      grid.appendChild(e); return;
+    }
+    list.forEach(function (p) { grid.appendChild(tile(p)); });
+  }
+  function renderLibrary() {
+    var q = $('search').value.trim().toLowerCase();
+    var list = pages.filter(function (p) { return !q || (displayName(p) + ' ' + p.name).toLowerCase().indexOf(q) > -1; });
+    renderGrid($('libGrid'), list, q ? 'No matches.' : 'No stored HTML files yet - upload one to get started.');
+    renderGrid($('recentGrid'), pages.slice(0, 8), 'Nothing here yet. Upload an HTML game or open a URL.');
+  }
+  function refresh() {
+    return Promise.all([getAll('pages'), getAll('mods')]).then(function (r) {
+      pages = r[0]; mods = r[1];
+      pages.sort(function (a, b) { return (b.date || 0) - (a.date || 0); });
+      mods.sort(function (a, b) { return (a.date || 0) - (b.date || 0); });
+      pages.forEach(function (p) { if (ensureMeta(p)) put('pages', p); }); // upgrade old records
+      renderLibrary();
+      renderMods();
+    });
+  }
+  function refreshMods() {
+    return getAll('mods').then(function (m) {
+      mods = m.sort(function (a, b) { return (a.date || 0) - (b.date || 0); });
+      renderMods();
+    });
+  }
+  $('search').addEventListener('input', renderLibrary);
+
+  function armButton(btn, label, fn) {
+    btn.addEventListener('click', function () {
+      if (!btn.classList.contains('armed')) {
+        btn.classList.add('armed');
+        var orig = btn.innerHTML;
+        btn.innerHTML = icon('trash-2') + 'Click again to confirm';
+        btn._t = setTimeout(function () { btn.classList.remove('armed'); btn.innerHTML = orig; }, 2500);
+        btn._orig = orig;
+        return;
+      }
+      clearTimeout(btn._t); btn.classList.remove('armed'); btn.innerHTML = btn._orig;
+      fn();
+    });
+  }
+  armButton($('clearBtn'), 'Delete all', function () {
+    prog(20, 'Deleting all...');
+    Promise.all(pages.map(function (p) { return del('pages', p.id); })).then(function () {
+      memory.pages = [];
+      prog(100, 'Deleted'); status('All stored files deleted'); refresh();
+    });
+  });
+  armButton($('clearModsBtn'), 'Delete all mods', function () {
+    Promise.all(mods.map(function (m) { return del('mods', m.id); })).then(function () {
+      memory.mods = []; status('All mods deleted'); refreshMods();
+    });
   });
 
-  /* ======================= stored list ======================= */
-  function fmt(b) { return b < 1024 ? b + ' B' : (b / 1024).toFixed(0) + ' KB'; }
-  function fmtDate(t) { try { return new Date(t).toLocaleString(); } catch (e) { return ''; } }
-
-  function render(pages) {
-    list.innerHTML = '';
+  /* ======================= mods tab ======================= */
+  var modTarget = $('modTarget');
+  function currentTarget() {
+    var id = modTarget.value;
+    for (var i = 0; i < pages.length; i++) if (pages[i].id === id) return pages[i];
+    return null;
+  }
+  function renderMods() {
+    // target select
+    var want = lsGet('xrl.modTarget');
+    modTarget.innerHTML = '';
     if (!pages.length) {
-      var e = document.createElement('div');
-      e.id = 'empty';
-      e.textContent = 'No stored HTML files.';
-      list.appendChild(e);
-      return;
+      var o = document.createElement('option'); o.value = ''; o.textContent = 'No stored HTMLs - upload one first';
+      modTarget.appendChild(o);
     }
-    pages.sort(function (a, b) { return (b.date || 0) - (a.date || 0); });
     pages.forEach(function (p) {
+      var o = document.createElement('option');
+      o.value = p.id; o.textContent = displayName(p) + '  (' + p.name + ')';
+      if (p.id === want) o.selected = true;
+      modTarget.appendChild(o);
+    });
+    var t = currentTarget();
+    $('modTargetIcon').src = t ? recIcon(t) : letterIcon('?', true);
+
+    // mod list
+    var list = $('modList');
+    list.innerHTML = '';
+    if (!mods.length) {
+      var e = document.createElement('div'); e.className = 'empty';
+      e.textContent = 'No mods yet. Upload a .js file - it can run inside the game or patch the HTML.';
+      list.appendChild(e);
+    }
+    mods.forEach(function (m) {
       var row = document.createElement('div');
-      row.className = 'item';
-      var meta = document.createElement('div');
-      meta.className = 'meta';
-      var nm = document.createElement('div');
-      nm.className = 'nm'; nm.textContent = p.name;
-      var sub = document.createElement('div');
-      sub.className = 'sub'; sub.textContent = fmt(p.size || 0) + '  -  ' + fmtDate(p.date);
+      row.className = 'modRow' + (m.enabled ? ' on' : '');
+      var chk = document.createElement('input'); chk.type = 'checkbox'; chk.className = 'chk'; chk.checked = !!m.enabled;
+      chk.title = 'Run with the selected HTML';
+      var fi = document.createElement('div'); fi.className = 'fi'; fi.innerHTML = icon('file-code');
+      var meta = document.createElement('div'); meta.className = 'meta';
+      var nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = m.name;
+      var sub = document.createElement('div'); sub.className = 'sub';
+      sub.textContent = fmt(m.size || (m.code || '').length) + ' · ' + (m.mode === 'auto' || !m.mode ? 'auto → ' : '') + MODE_LABEL[modKind(m)];
       meta.appendChild(nm); meta.appendChild(sub);
-
-      var open = document.createElement('button');
-      open.className = 'btn sm'; open.textContent = 'Open';
-      open.addEventListener('click', function () { prog(100, 'Launching...'); launchBlob(p); });
-
-      var rm = document.createElement('button');
-      rm.className = 'btn sm danger'; rm.textContent = 'Delete';
-      rm.addEventListener('click', function () {
-        del(p.id).catch(function () { memory = memory.filter(function (r) { return r.id !== p.id; }); })
-          .then(function () { status('Deleted ' + p.name); refresh(); });
+      var sel = document.createElement('select'); sel.className = 'select sm';
+      ['auto', 'start', 'load', 'patch'].forEach(function (k) {
+        var o = document.createElement('option'); o.value = k; o.textContent = MODE_LABEL[k];
+        if ((m.mode || 'auto') === k) o.selected = true;
+        sel.appendChild(o);
       });
+      var rm = document.createElement('button'); rm.className = 'btn sm icon danger'; rm.title = 'Delete mod'; rm.innerHTML = icon('trash-2');
 
-      row.appendChild(meta); row.appendChild(open); row.appendChild(rm);
+      chk.addEventListener('change', function () { m.enabled = chk.checked; row.classList.toggle('on', m.enabled); put('mods', m); });
+      sel.addEventListener('change', function () { m.mode = sel.value; put('mods', m); renderMods(); });
+      rm.addEventListener('click', function () { del('mods', m.id).then(function () { status('Deleted mod ' + m.name); refreshMods(); }); });
+
+      row.appendChild(chk); row.appendChild(fi); row.appendChild(meta); row.appendChild(sel); row.appendChild(rm);
       list.appendChild(row);
     });
   }
-
-  function refresh() {
-    return loadAll().then(render);
-  }
-
-  $('storedBtn').addEventListener('click', function () {
-    viewingList = true;
-    home.querySelector('.row').style.display = 'none';
-    $('urlRow').style.display = 'none';
-    panel.classList.add('on');
-    prog(20, 'Loading stored files...');
-    refresh().then(function () { prog(100, 'Loaded'); });
+  modTarget.addEventListener('change', function () {
+    lsSet('xrl.modTarget', modTarget.value);
+    var t = currentTarget();
+    $('modTargetIcon').src = t ? recIcon(t) : letterIcon('?', true);
   });
-  $('backBtn').addEventListener('click', function () {
-    viewingList = false;
-    panel.classList.remove('on');
-    home.querySelector('.row').style.display = 'flex';
-    $('urlRow').style.display = 'flex';
+  $('modUploadBtn').addEventListener('click', function () { $('modFile').click(); });
+  $('modFile').addEventListener('change', function () {
+    var files = Array.prototype.slice.call(this.files || []);
+    this.value = '';
+    files = files.filter(function (f) { return /\.(m?js)$/i.test(f.name) || /javascript/.test(f.type); });
+    if (!files.length) { status('Pick a .js file'); return; }
+    Promise.all(files.map(function (f, i) {
+      return readText(f).then(function (code) {
+        return put('mods', { id: newId(), name: f.name, code: code, size: f.size, mode: 'auto', enabled: true, date: Date.now() + i });
+      });
+    })).then(function () { status('Added ' + files.length + ' mod' + (files.length > 1 ? 's' : '')); refreshMods(); });
   });
-  $('clearBtn').addEventListener('click', function () {
-    prog(20, 'Deleting all...');
-    loadAll().then(function (pages) {
-      var jobs = pages.map(function (p) { return del(p.id).catch(function () { }); });
-      memory = [];
-      return Promise.all(jobs);
-    }).then(function () { prog(100, 'Deleted'); status('All stored files deleted'); refresh(); });
+  function selectedMods() { return mods.filter(function (m) { return m.enabled; }); }
+  $('runPatchBtn').addEventListener('click', function () {
+    var t = currentTarget();
+    if (!t) { status('Pick an HTML to patch first'); return; }
+    var sm = selectedMods();
+    if (!sm.length) status('No mods ticked - launching unmodified');
+    launch(t, sm);
   });
-
-  /* ======================= window buttons ======================= */
-  document.querySelectorAll('#titlebar .wb').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      var k = btn.getAttribute('data-win');
-      if (k === 'close') { closeRunner(); status('Closed running page'); }
-      if (k === 'max') {
-        if (document.fullscreenElement) {
-          var ex = document.exitFullscreen || document.webkitExitFullscreen;
-          if (ex) { try { ex.call(document); } catch (e) { } }
-        } else if (app.requestFullscreen) { app.requestFullscreen().catch(function () { }); }
-      }
-      if (k === 'min') { status('WebXR Launcher - minimised'); }
+  $('dlPatchBtn').addEventListener('click', function () {
+    var t = currentTarget();
+    if (!t) { status('Pick an HTML to patch first'); return; }
+    buildDoc(t, selectedMods(), { standalone: true }).then(function (html) {
+      var a = document.createElement('a');
+      var u = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
+      a.href = u; a.download = String(t.name).replace(/\.html?$/i, '') + '.patched.html';
+      document.body.appendChild(a); a.click(); a.parentNode.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(u); }, 4000);
+      status('Downloaded patched HTML');
     });
   });
 
-  /* ======================= misc ======================= */
+  /* ======================= tabs ======================= */
+  function showTab(name) {
+    document.querySelectorAll('.tab').forEach(function (t) { t.classList.toggle('on', t.getAttribute('data-tab') === name); });
+    document.querySelectorAll('.view').forEach(function (v) { v.classList.toggle('on', v.id === 'view-' + name); });
+    lsSet('xrl.tab', name);
+  }
+  document.querySelectorAll('.tab').forEach(function (t) {
+    t.addEventListener('click', function () { showTab(t.getAttribute('data-tab')); });
+  });
+  document.querySelectorAll('[data-goto]').forEach(function (b) {
+    b.addEventListener('click', function () { showTab(b.getAttribute('data-goto')); });
+  });
+  showTab(lsGet('xrl.tab') || 'home');
+
+  /* ======================= runner controls ======================= */
   $('fullBtn').addEventListener('click', function () {
-    if (document.fullscreenElement) {
-      var ex = document.exitFullscreen || document.webkitExitFullscreen;
-      if (ex) { try { ex.call(document); } catch (e) { } }
-    } else fs();
+    if (document.fullscreenElement || document.webkitFullscreenElement) exitFs(); else requestFs();
   });
   $('closeRun').addEventListener('click', closeRunner);
   window.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') {
-      if (document.fullscreenElement) {
-        var ex = document.exitFullscreen || document.webkitExitFullscreen;
-        if (ex) { try { ex.call(document); } catch (e) { } }
-      } else if (runner.classList.contains('on')) closeRunner();
+      if (document.fullscreenElement || document.webkitFullscreenElement) exitFs();
+      else if (runner.classList.contains('on')) closeRunner();
     }
   });
 
+  refresh();
   if (!window.indexedDB) status('IndexedDB unavailable - uploads last only for this session');
   else status('Ready');
 })();
 </script>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a656d220ae12e6f3',t:'MTc5NjUxMzIzOQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a656d220ae12e6f3',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
 </body>
 </html>
